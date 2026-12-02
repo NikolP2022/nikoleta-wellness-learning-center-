@@ -16,7 +16,7 @@ async function localRows(){await ensureDB();return new Promise((resolve,reject)=
 async function localPut(v){await ensureDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(v);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
 async function all(){return (await localRows()).filter(x=>x.type!=='__sync_deleted')}
 function queueSync(){if(!syncUser)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncNow().catch(e=>setSyncMessage('Δεν ολοκληρώθηκε ο συγχρονισμός: '+e.message,true)),900)}
-async function put(v){await localPut(v);queueSync()}
+async function put(v){const now=Date.now();const record={...v,updated:now,created:Number(v.created)||now};await localPut(record);queueSync()}
 async function del(id){await localPut({id,type:'__sync_deleted',updated:Date.now()});queueSync()}
 async function clearRecords(){await ensureDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
 async function replaceAll(records){await ensureDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE);store.clear();records.forEach(v=>store.put(v));tx.oncomplete=()=>{queueSync();resolve()};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Η επαναφορά ακυρώθηκε'))})}
@@ -35,9 +35,11 @@ async function downloadRecordFiles(record){
  return copy;
 }
 async function syncNow(){
- if(syncBusy||!navigator.onLine)return;
+ if(syncBusy)return;
+ if(!navigator.onLine){setSyncMessage('Χωρίς σύνδεση στο διαδίκτυο. Οι αλλαγές θα συγχρονιστούν μόλις επανέλθει η σύνδεση.',true);return}
  const client=cloud(),sessionResult=await client.auth.getSession(),session=sessionResult.data?.session;
- if(!session){syncUser=null;refreshSyncPanel();return}
+ if(sessionResult.error)throw sessionResult.error;
+ if(!session){syncUser=null;refreshSyncPanel();setSyncMessage('Δεν έχει συνδεθεί λογαριασμός. Συνδέσου με το ίδιο email σε όλες τις συσκευές.',true);return}
  syncUser=session.user;syncBusy=true;setSyncMessage('Συγχρονισμός με το cloud…');
  try{
   const uid=session.user.id;
@@ -68,7 +70,7 @@ async function syncNow(){
 }
 function startRealtime(uid){
  if(realtimeChannel)cloud().removeChannel(realtimeChannel);
- realtimeChannel=cloud().channel('learning-center-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'learning_center_records',filter:'owner_id=eq.'+uid},()=>{if(!syncBusy)syncNow().catch(e=>setSyncMessage('Σφάλμα συγχρονισμού: '+e.message,true))}).subscribe();
+ realtimeChannel=cloud().channel('learning-center-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'learning_center_records',filter:'owner_id=eq.'+uid},()=>{if(!syncBusy)syncNow().catch(e=>setSyncMessage('Σφάλμα συγχρονισμού: '+e.message,true))}).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')setSyncMessage('Η ζωντανή ενημέρωση δεν είναι διαθέσιμη. Θα συνεχιστεί ο έλεγχος ανά 30 δευτερόλεπτα.',true)});
 }
 async function bootCloudSync(){
  try{
@@ -76,9 +78,10 @@ async function bootCloudSync(){
   client.auth.onAuthStateChange((event,session)=>{syncUser=session?.user||null;refreshSyncPanel();if(session){startRealtime(session.user.id);setTimeout(()=>syncNow().catch(e=>setSyncMessage('Σφάλμα συγχρονισμού: '+e.message,true)),0)}else if(realtimeChannel){client.removeChannel(realtimeChannel);realtimeChannel=null}});
   const result=await client.auth.getSession();syncUser=result.data?.session?.user||null;refreshSyncPanel();
   if(syncUser){startRealtime(syncUser.id);await syncNow()}
-  setInterval(()=>{if(syncUser)syncNow().catch(e=>setSyncMessage('Σφάλμα συγχρονισμού: '+e.message,true))},30000);
+  setInterval(()=>{if(syncUser)syncNow().catch(e=>setSyncMessage('Σφάλμα συγχρονισμού: '+e.message,true))},15000);
   window.addEventListener('online',()=>{if(syncUser)syncNow()});
-  window.addEventListener('focus',()=>{if(syncUser)syncNow()});
+  window.addEventListener('focus',()=>{if(syncUser)syncNow().catch(e=>setSyncMessage('Σφάλμα συγχρονισμού: '+e.message,true))});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&syncUser)syncNow().catch(e=>setSyncMessage('Σφάλμα συγχρονισμού: '+e.message,true))});
  }catch(e){setSyncMessage('Ο συγχρονισμός δεν είναι ακόμη ενεργός: '+e.message,true)}
 }
 async function cloudSignIn(){
