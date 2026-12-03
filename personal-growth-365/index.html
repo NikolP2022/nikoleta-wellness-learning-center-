@@ -53,7 +53,8 @@ async function cloudPull(replace=false){
  return !!row
 }
 async function cloudPush(){
- if(!cloudUser||!cloud||cloudBusy)return;
+ if(!cloudUser||!cloud)return;
+ if(cloudBusy){clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>cloudPush(),450);return;}
  cloudBusy=true;
  try{
   const payload=JSON.parse(JSON.stringify(data));
@@ -63,7 +64,7 @@ async function cloudPush(){
  }catch(e){cloudStatus("Δεν ολοκληρώθηκε ο συγχρονισμός: "+(e.message||"Έλεγξε τη σύνδεσή σου."),false)}
  finally{cloudBusy=false}
 }
-function scheduleCloudSync(){if(!cloudUser||cloudBusy)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>cloudPush(),650)}
+function scheduleCloudSync(){if(!cloudUser)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>cloudPush(),650)}
 async function activateCloudUser(user){
  if(!user||!cloud)return;
  if(cloudUser?.id===user.id){updateCloudUI();return}
@@ -74,6 +75,7 @@ async function activateCloudUser(user){
   if(cloudChannel)await cloud.removeChannel(cloudChannel);
   cloudChannel=cloud.channel("personal-growth-sync-"+user.id).on("postgres_changes",{event:"*",schema:"public",table:"personal_growth_entries",filter:"user_id=eq."+user.id},async event=>{
    if(event.new?.record_id!==CLOUD_RECORD)return;
+   if(JSON.stringify(event.new?.payload)===cloudLastPayload)return;
    try{await cloudPull(true);cloudStatus("✓ Ενημερώθηκε από την άλλη συσκευή.",true)}catch(e){cloudStatus("Προσωρινό πρόβλημα λήψης ενημερώσεων.",false)}
   }).subscribe();
  }catch(e){cloudStatus("Δεν ήταν δυνατή η ανάκτηση των δεδομένων: "+(e.message||"Δοκίμασε ξανά."),false)}
