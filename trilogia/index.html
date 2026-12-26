@@ -54,7 +54,7 @@ button:hover{background:#14513a}
 <h2>Η γνώση γίνεται πράξη.<br>Η πράξη γίνεται ηγεσία.</h2>
 <p>Πάτα το εξώφυλλο του τόμου που θέλεις και διάβασέ τον σαν κανονικό βιβλίο, σελίδα-σελίδα.</p></section>
 <main class="shelf" id="shelf"></main>
-<div id="reader"><div class="bar"><button onclick="closeBook()">← Βιβλιοθήκη</button><select id="toc" onchange="openChapter(+this.value)"></select><span class="voicebar"><button id="vplay" onclick="voiceToggle()">▶ Αναπαραγωγή</button><button id="vstop" onclick="voiceStop()">⏹ Διακοπή</button><span class="vstatus" id="vstatus"></span></span></div>
+<div id="reader"><div class="bar"><button onclick="closeBook()">← Βιβλιοθήκη</button><select id="toc" onchange="openChapter(+this.value)"></select><span class="voicebar"><button id="vplay" onclick="voiceToggle()">▶ Αναπαραγωγή</button><button id="vresume" onclick="voiceResume()" style="display:none">▶ Συνέχεια από εκεί που το άφησα</button><button id="vstart" onclick="voiceFromStart()">⏮ Από την αρχή</button><button id="vstop" onclick="voiceStop()">⏹ Διακοπή</button><audio id="vaudio" preload="auto"></audio><span class="vstatus" id="vstatus"></span></span></div>
 <div class="stage"><article class="page" id="page">Φόρτωση…</article></div>
 <div class="nav"><button onclick="turn(-1)">‹ Προηγούμενη</button><span id="pos"></span><button onclick="turn(1)">Επόμενη ›</button></div></div>
 <script>
@@ -70,8 +70,8 @@ TOMOI.forEach((b,i)=>{shelf.innerHTML+=`<div class="book"><img src="data:image/j
 function label(f){return f.replace(/^\d+-/,'').replace('.md','').replaceAll('-',' ').replace(/^kefalaio (\d+)$/,'Κεφάλαιο $1').replace('prologos','Πρόλογος').replace('periexomena','Περιεχόμενα').replace('opisthofyllo','Οπισθόφυλλο')}
 function openBook(i){cur=i;document.getElementById('reader').style.display='block';document.body.style.overflow='hidden';
  const toc=document.getElementById('toc');toc.innerHTML=TOMOI[i].files.map((f,j)=>`<option value="${j}">${label(f)}</option>`).join('');openChapter(0)}
-function closeBook(){voiceStop();document.getElementById('reader').style.display='none';document.body.style.overflow=''}
-async function openChapter(j){voiceStop();chap=j;document.getElementById('toc').value=j;const page=document.getElementById('page');page.innerHTML='Φόρτωση…';
+function closeBook(){document.getElementById('reader').style.display='none';document.body.style.overflow=''}
+async function openChapter(j){chap=j;document.getElementById('toc').value=j;const page=document.getElementById('page');page.innerHTML='Φόρτωση…';
  const txt=await (await fetch(TOMOI[cur].dir+'/'+TOMOI[cur].files[j])).text();chapTxt=txt;
  pages=paginate(txt);pg=0;show(0)}
 function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
@@ -112,84 +112,60 @@ let tx=0;document.addEventListener('touchstart',e=>tx=e.touches[0].clientX);
 document.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>60&&document.getElementById('reader').style.display==='block')turn(dx<0?1:-1)});
 document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1)});
 
-// --- Αναπαραγωγή: ΜΙΑ ελληνική γυναικεία φωνή, φυσικός ρυθμός, χωρίς σπασίματα ---
-let vQueue=[],vIdx=0,vPlaying=false,vPaused=false,vGen=0,vVoice=null;
-function elVoice(){
- const vs=speechSynthesis.getVoices();if(!vs.length)return null;
- const cand=vs.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('el'));
- const pool=cand.length?cand:vs;let best=null,bs=-1;
- for(const v of pool){const n=(v.name+' '+v.lang).toLowerCase();let sc=0;
-  if(v.lang.toLowerCase().startsWith('el'))sc+=10;
-  if(/natural|neural|premium|enhanced/.test(n))sc+=8;
-  if(/google/.test(n))sc+=6;
-  if(/female|woman|athina|αθηνά|melina|μελίνα|eleni|ελένη|maria|μαρία/.test(n))sc+=5;
-  if(/male|dimitris|nikos|george|δημήτρης|νίκος/.test(n))sc-=12;
-  if(sc>bs){bs=sc;best=v}}
- return best}
-if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{vVoice=elVoice()};
-// Αγγλικές λέξεις γραμμένες φωνητικά στα ελληνικά, για να τις λέει η ΙΔΙΑ φωνή
-const PHON={'herbalife':'Χέρμπαλαϊφ','nutrition':'Νιουτρίσιον','wellness':'γουέλνες','coach':'κόουτς','nlp':'εν ελ πι','leadership':'λίντερσιπ','marketing':'μάρκετινγκ','online':'ονλάιν','facebook':'φέισμπουκ','instagram':'ίνσταγκραμ','story':'στόρι','stories':'στόρις','reel':'ριλ','reels':'ριλς','live':'λάιβ','team':'τιμ','business':'μπίζνες','success':'σαξές','mindset':'μάιντσετ','energy':'ένερτζι','protein':'πρότεϊν','shake':'σέικ','party':'πάρτι','skin':'σκιν','club':'κλαμπ','touch':'τατς','point':'πόιντ','supervisor':'σουπερβάιζορ','manager':'μάνατζερ','training':'τρέινινγκ','follow':'φόλοου','up':'απ','follow-up':'φόλοου απ','challenge':'τσάλεντζ','goal':'γκόουλ','goals':'γκόουλς','planner':'πλάνερ','healthy':'χέλθι','life':'λάιφ','best':'μπέστ','your':'γιορ','nikoleta':'Νικολέτα','mark':'Μαρκ','hughes':'Χιουζ','eric':'Έρικ','worre':'Γουόρι','go':'γκόου','pro':'προ','rapport':'ραπόρ','feedback':'φίντμπακ','whatsapp':'γουότσαπ','email':'ιμέιλ','google':'γκούγκλ','youtube':'γιουτιούμπ','tanita':'Τανίτα','formula':'φόρμουλα','aloe':'αλόη','mango':'μάνγκο','tea':'τι','herbal':'χέρμπαλ','start':'σταρτ','academy':'ακάντεμι','learning':'λέρνινγκ','center':'σέντερ','ceo':'σι ί όου','ai':'έι άι','video':'βίντεο','photo':'φώτο','post':'ποστ','message':'μέσιτζ','customer':'κάστομερ','client':'κλάιεντ','product':'πρόντακτ','products':'πρόντακτς','health':'χελθ','beauty':'μπιούτι','care':'κερ','body':'μπόντι','fit':'φιτ','fitness':'φίτνες','personal':'πέρσοναλ','trainer':'τρέινερ','workshop':'γουόρκσοπ','event':'ιβέντ','events':'ιβέντς','zoom':'ζουμ','viber':'βάιμπερ','link':'λινκ','website':'γουέμπσαϊτ','app':'απ','android':'άντροιντ','chrome':'κρόουμ','github':'γκιτχάμπ'};
-function phonetic(word){
- const low=word.toLowerCase();
- if(PHON[low])return PHON[low];
- // Γενική φωνητική μεταγραφή για ό,τι δεν είναι στο λεξικό
- let w=low.replace(/tion/g,'σιον').replace(/sion/g,'ζιον').replace(/ch/g,'τσ').replace(/sh/g,'σ').replace(/th/g,'θ').replace(/ph/g,'φ').replace(/ck/g,'κ').replace(/qu/g,'κου').replace(/x/g,'ξ').replace(/y$/g,'ι').replace(/ee/g,'ι').replace(/ea/g,'ι').replace(/oo/g,'ου').replace(/ou/g,'αου').replace(/ow/g,'άου').replace(/ai/g,'έι').replace(/ay/g,'έι').replace(/ey/g,'έι').replace(/ie/g,'άι').replace(/igh/g,'άι');
- const map={a:'α',b:'μπ',c:'κ',d:'ντ',e:'ε',f:'φ',g:'γκ',h:'χ',i:'ι',j:'τζ',k:'κ',l:'λ',m:'μ',n:'ν',o:'ο',p:'π',q:'κ',r:'ρ',s:'σ',t:'τ',u:'ου',v:'β',w:'γου',y:'ι',z:'ζ'};
- return w.split('').map(c=>map[c]||c).join('')}
-function greekify(txt){
- return txt.replace(/[A-Za-z]+(?:[-'][A-Za-z]+)*/g,m=>phonetic(m))}
-function cleanForSpeech(txt){
- return greekify(txt.replace(/\r/g,'')
-  .replace(/!\[([^\]]*)\]\([^)]*\)/g,'$1')
-  .replace(/\[([^\]]+)\]\([^)]*\)/g,'$1')
-  .replace(/^#{1,6}\s+/gm,'')
-  .replace(/\*\*([^*]+)\*\*/g,'$1').replace(/__([^_]+)__/g,'$1')
-  .replace(/\*([^*]+)\*/g,'$1').replace(/`([^`]+)`/g,'$1')
-  .replace(/^\s*[-*+]\s+/gm,'').replace(/^\s*\d+[.)]\s+/gm,'')
-  .replace(/^\s*>\s?/gm,'')
-  .replace(/^\|?[\s:|-]+\|?$/gm,'')
-  .replace(/\|/g,', ')
-  .replace(/^-{3,}$/gm,'')
-  .replace(/&amp;/g,' και ').replace(/&/g,' και ')
-  .replace(/[«»“”"]/g,'')
-  .replace(/[ \t]+/g,' '))
-  .split(/\n\s*\n/).map(t=>t.replace(/\s+/g,' ').trim()).filter(Boolean)}
-function speechChunks(txt){
- // Μεγάλα φυσικά κομμάτια: παράγραφος ολόκληρη, σπάσιμο μόνο σε τελεία αν είναι πολύ μεγάλη.
- // Καμία τεχνητή παύση — οι παύσεις τις κάνει μόνη της η φωνή στην τελεία και στην παράγραφο.
- const out=[];
- for(const para of cleanForSpeech(txt)){
-  if(para.length<=650){out.push(para);continue}
-  const sents=para.match(/[^.!?…]+[.!?…]+\s*|[^.!?…]+$/g)||[para];
-  let cur='';
-  for(const sent of sents){
-   if(cur&&cur.length+sent.length>650){out.push(cur.trim());cur=''}
-   cur+=sent}
-  if(cur.trim())out.push(cur.trim())}
- return out}
+// --- Αναπαραγωγή ηχητικών Athina: συνεχόμενο, σταματά μόνο με παύση χρήστη ---
+const AUDIO_OK={0:false,1:false,2:false}; // τόμοι με έτοιμα ηχητικά
+let vPlaying=false,vChap=-1,vVol=-1,vBlobUrl=null,vLoading=false;
+const vaudio=()=>document.getElementById('vaudio');
+function audioFile(vol,file){return 'audio/tomos-'+(vol+1)+'/'+file.replace('.md','.opus.b64')}
+function isAudioChap(vol,j){const f=TOMOI[vol].files[j];return AUDIO_OK[vol]&&!f.includes('periexomena')&&!f.includes('opisthofyllo')}
+function nextAudioChap(vol,j){for(let k=j+1;k<TOMOI[vol].files.length;k++)if(isAudioChap(vol,k))return k;return -1}
+function savePos(){try{if(vVol>=0&&vChap>=0)localStorage.setItem('faros-audio-pos',JSON.stringify({vol:vVol,chap:vChap,time:vaudio().currentTime||0}))}catch(e){}}
+function savedPos(){try{return JSON.parse(localStorage.getItem('faros-audio-pos')||'null')}catch(e){return null}}
+function fmt(s){s=Math.floor(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function voiceUI(){
- const b=document.getElementById('vplay'),st=document.getElementById('vstatus');
- if(b)b.textContent=vPlaying?(vPaused?'▶ Συνέχεια':'⏸ Παύση'):'▶ Αναπαραγωγή';
- if(st)st.textContent=vPlaying?(vPaused?'Σε παύση':'🔊 Ακούγεται το κεφάλαιο…'):''}
-function voiceStop(){
- vGen++;vPlaying=false;vPaused=false;vQueue=[];vIdx=0;
- if('speechSynthesis' in window)speechSynthesis.cancel();
- voiceUI()}
+ const b=document.getElementById('vplay'),st=document.getElementById('vstatus'),rb=document.getElementById('vresume');
+ const a=vaudio();
+ if(b)b.textContent=vLoading?'⏳ Φόρτωση…':(vPlaying&&!a.paused?'⏸ Παύση':'▶ Αναπαραγωγή');
+ const sp=savedPos();
+ if(rb){const show=sp&&sp.time>5&&!(vPlaying&&sp.vol===vVol&&sp.chap===vChap);
+  rb.style.display=show?'':'none';
+  if(show)rb.textContent='▶ Συνέχεια από εκεί που το άφησα ('+label(TOMOI[sp.vol].files[sp.chap])+', '+fmt(sp.time)+')'}
+ if(st)st.textContent=vLoading?'Φορτώνει ηχητικό…':(vPlaying?(a.paused?'Σε παύση — '+fmt(a.currentTime):'🔊 '+label(TOMOI[vVol].files[vChap])+' · '+fmt(a.currentTime)):'')}
+async function loadAudio(vol,j,seek){
+ vLoading=true;voiceUI();
+ const res=await fetch(audioFile(vol,TOMOI[vol].files[j]));
+ if(!res.ok)throw new Error('audio '+res.status);
+ const b64=(await res.text()).trim();
+ const bin=atob(b64);const bytes=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+ if(vBlobUrl)URL.revokeObjectURL(vBlobUrl);
+ vBlobUrl=URL.createObjectURL(new Blob([bytes],{type:'audio/ogg'}));
+ const a=vaudio();a.src=vBlobUrl;vVol=vol;vChap=j;
+ await new Promise(r=>{a.onloadedmetadata=r;setTimeout(r,3000)});
+ if(seek&&seek>0){try{a.currentTime=seek}catch(e){}}
+ vLoading=false}
+async function playChap(vol,j,seek){
+ try{await loadAudio(vol,j,seek);vPlaying=true;await vaudio().play();savePos();voiceUI()}
+ catch(e){vLoading=false;vPlaying=false;voiceUI();alert('Το ηχητικό αυτού του κεφαλαίου δεν είναι ακόμα έτοιμο.')}}
 function voiceToggle(){
- if(!('speechSynthesis' in window)){alert('Η συσκευή δεν υποστηρίζει αναπαραγωγή φωνής.');return}
- if(vPlaying&&!vPaused){vPaused=true;speechSynthesis.pause();voiceUI();return}
- if(vPlaying&&vPaused){vPaused=false;speechSynthesis.resume();voiceUI();return}
- if(!chapTxt){alert('Περίμενε να φορτώσει το κεφάλαιο.');return}
- vVoice=elVoice();
- vQueue=speechChunks(chapTxt);vIdx=0;vPlaying=true;vPaused=false;vGen++;
- voiceUI();speakNext(vGen)}
-function speakNext(gen){
- if(gen!==vGen||!vPlaying)return;
- if(vIdx>=vQueue.length){voiceStop();return}
- const u=new SpeechSynthesisUtterance(vQueue[vIdx++]);
- u.lang='el-GR';if(vVoice)u.voice=vVoice;
- u.rate=0.98;u.pitch=1.0;u.volume=1;
- u.onend=()=>{if(gen===vGen&&vPlaying)speakNext(gen)};
- u.onerror=()=>{if(gen===vGen&&vPlaying)speakNext(gen)};
- speechSynthesis.speak(u)}
+ const a=vaudio();
+ if(vPlaying&&!a.paused){a.pause();savePos();voiceUI();return}
+ if(vPlaying&&a.paused&&a.src){a.play();voiceUI();return}
+ if(!isAudioChap(cur,chap)){alert('Τα ηχητικά αυτού του τόμου ετοιμάζονται ακόμα. Ξεκίνα από τον Τόμο 1.');return}
+ playChap(cur,chap,0)}
+function voiceFromStart(){if(isAudioChap(cur,chap))playChap(cur,chap,0);else alert('Τα ηχητικά αυτού του τόμου ετοιμάζονται ακόμα.')}
+async function voiceResume(){const sp=savedPos();if(!sp)return;
+ if(sp.vol!==cur||sp.chap!==chap){cur=sp.vol;await openChapter(sp.chap)}
+ playChap(sp.vol,sp.chap,sp.time)}
+function voiceStop(){const a=vaudio();a.pause();savePos();vPlaying=false;voiceUI()}
+document.addEventListener('DOMContentLoaded',()=>{
+ const a=vaudio();
+ a.addEventListener('timeupdate',()=>{if(Math.floor(a.currentTime)%5===0)savePos();voiceUI()});
+ a.addEventListener('pause',()=>{savePos();voiceUI()});
+ a.addEventListener('play',voiceUI);
+ a.addEventListener('ended',async()=>{
+  const nxt=nextAudioChap(vVol,vChap);
+  if(nxt>=0){if(vVol===cur)await openChapter(nxt);playChap(vVol,nxt,0)}
+  else{vPlaying=false;try{localStorage.removeItem('faros-audio-pos')}catch(e){}voiceUI()}});
+ voiceUI()});
 </script></body></html>
