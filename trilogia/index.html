@@ -112,26 +112,34 @@ let tx=0;document.addEventListener('touchstart',e=>tx=e.touches[0].clientX);
 document.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>60&&document.getElementById('reader').style.display==='block')turn(dx<0?1:-1)});
 document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1)});
 
-// --- Αναπαραγωγή κεφαλαίου: γυναικεία ελληνική φωνή, παύσεις, αγγλική προφορά ---
-let vQueue=[],vIdx=0,vPlaying=false,vPaused=false,vTimer=null,vGen=0;
-function pickVoice(lang,femaleHints){
+// --- Αναπαραγωγή: ΜΙΑ ελληνική γυναικεία φωνή, φυσικός ρυθμός, χωρίς σπασίματα ---
+let vQueue=[],vIdx=0,vPlaying=false,vPaused=false,vGen=0,vVoice=null;
+function elVoice(){
  const vs=speechSynthesis.getVoices();if(!vs.length)return null;
- const cand=vs.filter(v=>v.lang&&v.lang.toLowerCase().startsWith(lang));
- const pool=cand.length?cand:vs;
- let best=null,bs=-1;
+ const cand=vs.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('el'));
+ const pool=cand.length?cand:vs;let best=null,bs=-1;
  for(const v of pool){const n=(v.name+' '+v.lang).toLowerCase();let sc=0;
-  if(v.lang.toLowerCase().startsWith(lang))sc+=10;
-  if(v.lang.toLowerCase()===lang+'-gr'||v.lang.toLowerCase()==='en-us'||v.lang.toLowerCase()==='en-gb')sc+=3;
-  for(const h of femaleHints)if(n.includes(h))sc+=6;
-  if(/natural|neural|premium|enhanced|google/.test(n))sc+=4;
-  if(/male|man\b|dimitris|nikos|george|david|daniel/.test(n))sc-=8;
+  if(v.lang.toLowerCase().startsWith('el'))sc+=10;
+  if(/natural|neural|premium|enhanced/.test(n))sc+=8;
+  if(/google/.test(n))sc+=6;
+  if(/female|woman|athina|αθηνά|melina|μελίνα|eleni|ελένη|maria|μαρία/.test(n))sc+=5;
+  if(/male|dimitris|nikos|george|δημήτρης|νίκος/.test(n))sc-=12;
   if(sc>bs){bs=sc;best=v}}
  return best}
-function elVoice(){return pickVoice('el',['female','woman','athina','αθηνά','melina','μελίνα','eleni','ελένη','maria','μαρία','google ελληνικά','ελληνικά'])}
-function enVoice(){return pickVoice('en',['female','woman','zira','samantha','aria','jenny','google us english','google uk english female'])}
-if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
+if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{vVoice=elVoice()};
+// Αγγλικές λέξεις γραμμένες φωνητικά στα ελληνικά, για να τις λέει η ΙΔΙΑ φωνή
+const PHON={'herbalife':'Χέρμπαλαϊφ','nutrition':'Νιουτρίσιον','wellness':'γουέλνες','coach':'κόουτς','nlp':'εν ελ πι','leadership':'λίντερσιπ','marketing':'μάρκετινγκ','online':'ονλάιν','facebook':'φέισμπουκ','instagram':'ίνσταγκραμ','story':'στόρι','stories':'στόρις','reel':'ριλ','reels':'ριλς','live':'λάιβ','team':'τιμ','business':'μπίζνες','success':'σαξές','mindset':'μάιντσετ','energy':'ένερτζι','protein':'πρότεϊν','shake':'σέικ','party':'πάρτι','skin':'σκιν','club':'κλαμπ','touch':'τατς','point':'πόιντ','supervisor':'σουπερβάιζορ','manager':'μάνατζερ','training':'τρέινινγκ','follow':'φόλοου','up':'απ','follow-up':'φόλοου απ','challenge':'τσάλεντζ','goal':'γκόουλ','goals':'γκόουλς','planner':'πλάνερ','healthy':'χέλθι','life':'λάιφ','best':'μπέστ','your':'γιορ','nikoleta':'Νικολέτα','mark':'Μαρκ','hughes':'Χιουζ','eric':'Έρικ','worre':'Γουόρι','go':'γκόου','pro':'προ','rapport':'ραπόρ','feedback':'φίντμπακ','whatsapp':'γουότσαπ','email':'ιμέιλ','google':'γκούγκλ','youtube':'γιουτιούμπ','tanita':'Τανίτα','formula':'φόρμουλα','aloe':'αλόη','mango':'μάνγκο','tea':'τι','herbal':'χέρμπαλ','start':'σταρτ','academy':'ακάντεμι','learning':'λέρνινγκ','center':'σέντερ','ceo':'σι ί όου','ai':'έι άι','video':'βίντεο','photo':'φώτο','post':'ποστ','message':'μέσιτζ','customer':'κάστομερ','client':'κλάιεντ','product':'πρόντακτ','products':'πρόντακτς','health':'χελθ','beauty':'μπιούτι','care':'κερ','body':'μπόντι','fit':'φιτ','fitness':'φίτνες','personal':'πέρσοναλ','trainer':'τρέινερ','workshop':'γουόρκσοπ','event':'ιβέντ','events':'ιβέντς','zoom':'ζουμ','viber':'βάιμπερ','link':'λινκ','website':'γουέμπσαϊτ','app':'απ','android':'άντροιντ','chrome':'κρόουμ','github':'γκιτχάμπ'};
+function phonetic(word){
+ const low=word.toLowerCase();
+ if(PHON[low])return PHON[low];
+ // Γενική φωνητική μεταγραφή για ό,τι δεν είναι στο λεξικό
+ let w=low.replace(/tion/g,'σιον').replace(/sion/g,'ζιον').replace(/ch/g,'τσ').replace(/sh/g,'σ').replace(/th/g,'θ').replace(/ph/g,'φ').replace(/ck/g,'κ').replace(/qu/g,'κου').replace(/x/g,'ξ').replace(/y$/g,'ι').replace(/ee/g,'ι').replace(/ea/g,'ι').replace(/oo/g,'ου').replace(/ou/g,'αου').replace(/ow/g,'άου').replace(/ai/g,'έι').replace(/ay/g,'έι').replace(/ey/g,'έι').replace(/ie/g,'άι').replace(/igh/g,'άι');
+ const map={a:'α',b:'μπ',c:'κ',d:'ντ',e:'ε',f:'φ',g:'γκ',h:'χ',i:'ι',j:'τζ',k:'κ',l:'λ',m:'μ',n:'ν',o:'ο',p:'π',q:'κ',r:'ρ',s:'σ',t:'τ',u:'ου',v:'β',w:'γου',y:'ι',z:'ζ'};
+ return w.split('').map(c=>map[c]||c).join('')}
+function greekify(txt){
+ return txt.replace(/[A-Za-z]+(?:[-'][A-Za-z]+)*/g,m=>phonetic(m))}
 function cleanForSpeech(txt){
- return txt.replace(/\r/g,'')
+ return greekify(txt.replace(/\r/g,'')
   .replace(/!\[([^\]]*)\]\([^)]*\)/g,'$1')
   .replace(/\[([^\]]+)\]\([^)]*\)/g,'$1')
   .replace(/^#{1,6}\s+/gm,'')
@@ -144,44 +152,27 @@ function cleanForSpeech(txt){
   .replace(/^-{3,}$/gm,'')
   .replace(/&amp;/g,' και ').replace(/&/g,' και ')
   .replace(/[«»“”"]/g,'')
-  .replace(/\s+/g,' ')
-  .trim()}
+  .replace(/[ \t]+/g,' '))
+  .split(/\n\s*\n/).map(t=>t.replace(/\s+/g,' ').trim()).filter(Boolean)}
 function speechChunks(txt){
- // Παράγραφοι -> προτάσεις -> κομμάτια <=170 χαρακτήρες, με παύση ανά σημείο στίξης
- const paras=txt.split(/\n\s*\n/).map(cleanForSpeech).filter(Boolean);
+ // Μεγάλα φυσικά κομμάτια: παράγραφος ολόκληρη, σπάσιμο μόνο σε τελεία αν είναι πολύ μεγάλη.
+ // Καμία τεχνητή παύση — οι παύσεις τις κάνει μόνη της η φωνή στην τελεία και στην παράγραφο.
  const out=[];
- for(const para of paras){
-  const sents=para.match(/[^.!?;·…]+[.!?;·…]+["»)]?\s*|[^.!?;·…]+$/g)||[para];
-  sents.forEach((sent,si)=>{
-   let rest=sent.trim();
-   while(rest.length>170){
-    let cut=rest.lastIndexOf(',',170);if(cut<60)cut=rest.lastIndexOf(' ',170);if(cut<60)cut=170;
-    out.push({t:rest.slice(0,cut+1).trim(),pause:280});rest=rest.slice(cut+1).trim()}
-   if(rest){
-    let pause=450;
-    if(/[.!?…]["»)]?$/.test(rest))pause=650;
-    else if(/[;·:]["»)]?$/.test(rest))pause=480;
-    else if(/,["»)]?$/.test(rest))pause=300;
-    if(si===sents.length-1)pause=Math.max(pause,900); // παύση παραγράφου
-    out.push({t:rest,pause})}})}
+ for(const para of cleanForSpeech(txt)){
+  if(para.length<=650){out.push(para);continue}
+  const sents=para.match(/[^.!?…]+[.!?…]+\s*|[^.!?…]+$/g)||[para];
+  let cur='';
+  for(const sent of sents){
+   if(cur&&cur.length+sent.length>650){out.push(cur.trim());cur=''}
+   cur+=sent}
+  if(cur.trim())out.push(cur.trim())}
  return out}
-function splitLang(text){
- // Αγγλικές λέξεις/φράσεις ξεχωριστά, για σωστή αγγλική προφορά
- const parts=[];const re=/[A-Za-z][A-Za-z'’-]*(?:\s+(?:[A-Za-z][A-Za-z'’-]*|&))*/g;
- let last=0,m;
- while((m=re.exec(text))){
-  if(m.index>last)parts.push({t:text.slice(last,m.index),lang:'el'});
-  parts.push({t:m[0].replace(/&/g,'and'),lang:'en'});
-  last=m.index+m[0].length}
- if(last<text.length)parts.push({t:text.slice(last),lang:'el'});
- return parts.filter(p=>p.t.trim())}
 function voiceUI(){
  const b=document.getElementById('vplay'),st=document.getElementById('vstatus');
  if(b)b.textContent=vPlaying?(vPaused?'▶ Συνέχεια':'⏸ Παύση'):'▶ Αναπαραγωγή';
  if(st)st.textContent=vPlaying?(vPaused?'Σε παύση':'🔊 Ακούγεται το κεφάλαιο…'):''}
 function voiceStop(){
  vGen++;vPlaying=false;vPaused=false;vQueue=[];vIdx=0;
- if(vTimer){clearTimeout(vTimer);vTimer=null}
  if('speechSynthesis' in window)speechSynthesis.cancel();
  voiceUI()}
 function voiceToggle(){
@@ -189,23 +180,16 @@ function voiceToggle(){
  if(vPlaying&&!vPaused){vPaused=true;speechSynthesis.pause();voiceUI();return}
  if(vPlaying&&vPaused){vPaused=false;speechSynthesis.resume();voiceUI();return}
  if(!chapTxt){alert('Περίμενε να φορτώσει το κεφάλαιο.');return}
+ vVoice=elVoice();
  vQueue=speechChunks(chapTxt);vIdx=0;vPlaying=true;vPaused=false;vGen++;
  voiceUI();speakNext(vGen)}
 function speakNext(gen){
  if(gen!==vGen||!vPlaying)return;
  if(vIdx>=vQueue.length){voiceStop();return}
- const chunk=vQueue[vIdx++];
- const parts=splitLang(chunk.t);
- let pi=0;
- const nextPart=()=>{
-  if(gen!==vGen||!vPlaying)return;
-  if(pi>=parts.length){vTimer=setTimeout(()=>speakNext(gen),chunk.pause);return}
-  const part=parts[pi++];
-  const u=new SpeechSynthesisUtterance(part.t);
-  if(part.lang==='en'){u.lang='en-US';const v=enVoice();if(v)u.voice=v;u.rate=0.9;u.pitch=1.05}
-  else{u.lang='el-GR';const v=elVoice();if(v)u.voice=v;u.rate=0.92;u.pitch=1.05}
-  u.onend=()=>{if(gen===vGen&&vPlaying)vTimer=setTimeout(nextPart,part.lang==='en'?120:60)};
-  u.onerror=()=>{if(gen===vGen&&vPlaying)vTimer=setTimeout(nextPart,120)};
-  speechSynthesis.speak(u)};
- nextPart()}
+ const u=new SpeechSynthesisUtterance(vQueue[vIdx++]);
+ u.lang='el-GR';if(vVoice)u.voice=vVoice;
+ u.rate=0.98;u.pitch=1.0;u.volume=1;
+ u.onend=()=>{if(gen===vGen&&vPlaying)speakNext(gen)};
+ u.onerror=()=>{if(gen===vGen&&vPlaying)speakNext(gen)};
+ speechSynthesis.speak(u)}
 </script></body></html>
