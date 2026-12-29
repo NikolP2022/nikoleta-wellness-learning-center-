@@ -122,11 +122,11 @@ document.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx
 document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1)});
 
 // --- Αναπαραγωγή ηχητικών Athina: συνεχόμενο, σταματά μόνο με παύση χρήστη ---
-const AUDIO_OK={0:false,1:false,2:false}; // τόμοι με έτοιμα ηχητικά
+const AUDIO_OK={0:[0],1:[],2:[]}; // τόμοι με έτοιμα ηχητικά
 let vPlaying=false,vChap=-1,vVol=-1,vBlobUrl=null,vLoading=false;
 const vaudio=()=>document.getElementById('vaudio');
 function audioFile(vol,file){return 'audio/tomos-'+(vol+1)+'/'+file.replace('.md','.opus.b64')}
-function isAudioChap(vol,j){const f=TOMOI[vol].files[j];return AUDIO_OK[vol]&&!f.includes('periexomena')&&!f.includes('opisthofyllo')}
+function isAudioChap(vol,j){const f=TOMOI[vol].files[j];return AUDIO_OK[vol]&&AUDIO_OK[vol].includes(j)&&!f.includes('periexomena')&&!f.includes('opisthofyllo')}
 function nextAudioChap(vol,j){for(let k=j+1;k<TOMOI[vol].files.length;k++)if(isAudioChap(vol,k))return k;return -1}
 function savePos(){try{if(vVol>=0&&vChap>=0)localStorage.setItem('faros-audio-pos',JSON.stringify({vol:vVol,chap:vChap,time:vaudio().currentTime||0}))}catch(e){}}
 function savedPos(){try{return JSON.parse(localStorage.getItem('faros-audio-pos')||'null')}catch(e){return null}}
@@ -160,9 +160,9 @@ function voiceToggle(){
  const a=vaudio();
  if(vPlaying&&!a.paused){a.pause();savePos();voiceUI();return}
  if(vPlaying&&a.paused&&a.src){a.play();voiceUI();return}
- if(!isAudioChap(cur,chap)){alert('Τα ηχητικά αυτού του τόμου ετοιμάζονται ακόμα. Ξεκίνα από τον Τόμο 1.');return}
+ if(!isAudioChap(cur,chap)){alert('Το ηχητικό αυτού του κεφαλαίου ετοιμάζεται ακόμα. Έτοιμος είναι ο Πρόλογος του Τόμου 1.');return}
  playChap(cur,chap,0)}
-function voiceFromStart(){if(isAudioChap(cur,chap))playChap(cur,chap,0);else alert('Τα ηχητικά αυτού του τόμου ετοιμάζονται ακόμα.')}
+function voiceFromStart(){if(isAudioChap(cur,chap))playChap(cur,chap,0);else alert('Το ηχητικό αυτού του κεφαλαίου ετοιμάζεται ακόμα.')}
 async function voiceResume(){const sp=savedPos();if(!sp)return;
  if(sp.vol!==cur||sp.chap!==chap){cur=sp.vol;await openChapter(sp.chap)}
  playChap(sp.vol,sp.chap,sp.time)}
